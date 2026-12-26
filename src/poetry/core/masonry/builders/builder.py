@@ -184,20 +184,26 @@ class Builder:
                 if file.is_dir():
                     if self.format in formats:
                         for current_file in file.glob("**/*"):
+                            if current_file.is_dir():
+                                continue
+
+                            relative_path = current_file.relative_to(self._path)
+                            if self.is_excluded(relative_path):
+                                continue
+
                             include_file = BuildIncludeFile(
                                 path=current_file,
                                 project_root=self._path,
                                 source_root=source_root,
                                 target_dir=target_dir,
                             )
+                            to_add.add(include_file)
+                    continue
 
-                            if not (
-                                current_file.is_dir()
-                                or self.is_excluded(
-                                    include_file.relative_to_project_root()
-                                )
-                            ):
-                                to_add.add(include_file)
+                relative_path = file.relative_to(self._path)
+                if self.is_excluded(relative_path) and isinstance(
+                    include, PackageInclude
+                ):
                     continue
 
                 include_file = BuildIncludeFile(
@@ -206,11 +212,6 @@ class Builder:
                     source_root=source_root,
                     target_dir=target_dir,
                 )
-
-                if self.is_excluded(
-                    include_file.relative_to_project_root()
-                ) and isinstance(include, PackageInclude):
-                    continue
 
                 logger.debug(f"Adding: {file}")
                 to_add.add(include_file)

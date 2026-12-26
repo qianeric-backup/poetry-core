@@ -401,3 +401,38 @@ def test_builder_apply_local_version_label(
     )
 
     assert builder._poetry.package.version.text == expected_version
+
+
+def test_builder_ignores_excluded_broken_symlink(tmp_path: Path) -> None:
+    package = tmp_path / "my_package"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    tests_dir = package / "tests"
+    tests_dir.mkdir()
+    try:
+        (tests_dir / "dangling").symlink_to(
+            "/nonexistent/poetry-core-broken-symlink-target"
+        )
+    except (NotImplementedError, OSError):
+        pytest.skip("Symbolic links are not supported on this platform")
+
+    (tmp_path / "pyproject.toml").write_text(
+        """\
+[tool.poetry]
+name = "my-package"
+version = "1.2.3"
+description = ""
+authors = ["Test <test@example.com>"]
+exclude = ["my_package/tests/**"]
+
+[tool.poetry.dependencies]
+python = ">=3.11"
+"""
+    )
+
+    builder = Builder(Factory().create_poetry(tmp_path))
+    files = builder.find_files_to_add()
+
+    assert {
+        file.relative_to_project_root().as_posix() for file in files
+    } == {"my_package/__init__.py"}
